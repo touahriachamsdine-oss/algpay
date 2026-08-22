@@ -1,0 +1,40 @@
+# ============================================
+# ALGPAY - VERCEL ENV KEYS (COPY-PASTE)
+# ============================================
+# Copy these into Vercel → Settings → Environment Variables
+
+# APP
+EXPO_PUBLIC_APP_NAME=AlgPay
+EXPO_PUBLIC_APP_ENV=production
+
+# API
+EXPO_PUBLIC_API_URL=https://api.algpay.dz
+EXPO_PUBLIC_API_KEY=algpay_live_xxxxxxxx
+
+# STRIPE
+EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY=pk_live_xxxxxxxx
+STRIPE_SECRET_KEY=sk_live_xxxxxxxx
+
+# FIREBASE
+EXPO_PUBLIC_FIREBASE_API_KEY=xxx
+EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN=algpay-dz.firebaseapp.com
+EXPO_PUBLIC_FIREBASE_PROJECT_ID=algpay-dz
+EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET=algpay-dz.appspot.com
+EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=xxx
+EXPO_PUBLIC_FIREBASE_APP_ID=xxx
+
+# TWILIO
+TWILIO_ACCOUNT_SID=ACxxxxxxx
+TWILIO_AUTH_TOKEN=xxxxxxx
+
+# DATABASE
+DATABASE_URL=postgresql://user:pass@host:5432/algpay
+
+# REDIS
+REDIS_URL=redis://default:pass@host:6379
+
+# ENCRYPTION
+ENCRYPTION_KEY=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+
+# ERROR TRACKING
+SENTRY_DSN=https://xxx@sentry.io/xxx
