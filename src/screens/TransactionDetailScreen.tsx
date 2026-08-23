@@ -9,18 +9,25 @@ import { Ionicons } from '@expo/vector-icons';
 
 interface TransactionDetailScreenProps {
   navigation: any;
-  route: {
-    params: {
-      transaction: any;
+  route?: {
+    params?: {
+      transaction?: any;
     };
   };
 }
 
-export const TransactionDetailScreen: React.FC<TransactionDetailScreenProps> = ({
+export const TransactionDetailScreen = ({
   navigation,
   route,
-}) => {
-  const { transaction } = route.params;
+}: TransactionDetailScreenProps) => {
+  const transaction = route?.params?.transaction ?? {
+    type: 'sent',
+    amount: 0,
+    from: { name: 'Unknown', handle: '@unknown' },
+    to: { name: 'Unknown', handle: '@unknown' },
+    date: new Date(),
+    status: 'completed',
+  };
 
   const isSent = transaction.type === 'sent';
   const isRequest = transaction.type === 'request';

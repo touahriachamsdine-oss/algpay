@@ -93,7 +93,7 @@ export const OnboardingScreen: React.FC<OnboardingScreenProps> = ({ navigation }
       <Text style={styles.brandName}>AlgPay</Text>
       <Text style={styles.subtitle}>
         {language === 'ar'
-          ? 'أرسل المال بسهولة如同 إرسال رسالة'
+          ? 'أرسل المال بسهولة كإرسال رسالة'
           : 'Send money as easy as texting'}
       </Text>
 

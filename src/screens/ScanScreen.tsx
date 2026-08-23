@@ -6,10 +6,11 @@ import {
   TouchableOpacity,
   Alert,
   ActivityIndicator,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS, SHADOWS } from '../theme';
+import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../theme';
 import { useApp } from '../context/AppContext';
 import { Button } from '../components/Button';
 import { QRCodeDisplay } from '../components/QRCodeDisplay';
@@ -27,13 +28,15 @@ interface ScanScreenProps {
 type ScanTab = 'scan' | 'myqr' | 'nfc';
 
 export const ScanScreen: React.FC<ScanScreenProps> = ({ navigation }) => {
-  const { user, sendMoney } = useApp();
+  const { user } = useApp();
   const [activeTab, setActiveTab] = useState<ScanTab>('scan');
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [flashlightOn, setFlashlightOn] = useState(false);
   const [nfcAvailable, setNfcAvailable] = useState(false);
   const [nfcReading, setNfcReading] = useState(false);
+  const [showNfcWriteModal, setShowNfcWriteModal] = useState(false);
+  const [nfcWriteAmount, setNfcWriteAmount] = useState('');
 
   const tabs = [
     { id: 'scan', label: 'Scan QR' },
@@ -142,22 +145,26 @@ export const ScanScreen: React.FC<ScanScreenProps> = ({ navigation }) => {
       Alert.alert('NFC Not Available', 'Your device does not support NFC or it is disabled.');
       return;
     }
+    setNfcWriteAmount('');
+    setShowNfcWriteModal(true);
+  };
 
-    Alert.prompt(
-      'NFC Payment',
-      'Enter amount to write to NFC tag:',
-      async (amountStr) => {
-        const amount = parseInt(amountStr || '0', 10);
-        if (amount > 0) {
-          const success = await NFCService.writePaymentData(amount, user?.handle || '');
-          if (success) {
-            Alert.alert('Success', 'Payment data written to NFC tag. Tap another device to transfer.');
-          } else {
-            Alert.alert('Error', 'Failed to write to NFC tag');
-          }
-        }
-      }
-    );
+  const confirmNfcWrite = async () => {
+    const amount = parseInt(nfcWriteAmount || '0', 10);
+    if (amount <= 0) {
+      Alert.alert('Error', 'Please enter a valid amount');
+      return;
+    }
+
+    setShowNfcWriteModal(false);
+    await Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+    const success = await NFCService.writePaymentData(amount, user?.handle || '');
+    if (success) {
+      Alert.alert('Success', 'Payment data written to NFC tag. Tap another device to transfer.');
+    } else {
+      Alert.alert('Error', 'Failed to write to NFC tag');
+    }
   };
 
   const getQRData = (): string => {
@@ -249,7 +256,7 @@ export const ScanScreen: React.FC<ScanScreenProps> = ({ navigation }) => {
           {nfcReading ? (
             <ActivityIndicator size="large" color={COLORS.primary} />
           ) : (
-            <Ionicons name="nfc" size={64} color={COLORS.primary} />
+            <Ionicons name="radio-outline" size={64} color={COLORS.primary} />
           )}
         </View>
 
@@ -332,6 +339,42 @@ export const ScanScreen: React.FC<ScanScreenProps> = ({ navigation }) => {
         {activeTab === 'myqr' && renderMyQRTab()}
         {activeTab === 'nfc' && renderNFCTab()}
       </View>
+
+      {showNfcWriteModal && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Write NFC Payment</Text>
+            <Text style={styles.modalSubtitle}>
+              Enter the amount to write to the NFC tag
+            </Text>
+
+            <TextInput
+              style={styles.modalInput}
+              value={nfcWriteAmount}
+              onChangeText={setNfcWriteAmount}
+              keyboardType="numeric"
+              placeholder="Amount in DA"
+              placeholderTextColor={COLORS.textTertiary}
+              autoFocus
+            />
+
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonSecondary]}
+                onPress={() => setShowNfcWriteModal(false)}
+              >
+                <Text style={styles.modalButtonSecondaryText}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.modalButton, styles.modalButtonPrimary]}
+                onPress={confirmNfcWrite}
+              >
+                <Text style={styles.modalButtonPrimaryText}>Write</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 };
@@ -527,5 +570,67 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     marginLeft: SPACING.md,
     flex: 1,
+  },
+  modalOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SPACING.lg,
+  },
+  modalContent: {
+    backgroundColor: COLORS.white,
+    borderRadius: BORDER_RADIUS.xl,
+    padding: SPACING.xl,
+    width: '100%',
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: SPACING.sm,
+  },
+  modalSubtitle: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    marginBottom: SPACING.lg,
+  },
+  modalInput: {
+    backgroundColor: COLORS.backgroundGray,
+    borderRadius: BORDER_RADIUS.md,
+    padding: SPACING.md,
+    fontSize: 16,
+    color: COLORS.textPrimary,
+    marginBottom: SPACING.lg,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  modalButton: {
+    flex: 1,
+    paddingVertical: SPACING.md,
+    borderRadius: BORDER_RADIUS.full,
+    alignItems: 'center',
+  },
+  modalButtonPrimary: {
+    backgroundColor: COLORS.primary,
+  },
+  modalButtonSecondary: {
+    backgroundColor: COLORS.backgroundGray,
+  },
+  modalButtonPrimaryText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.white,
+  },
+  modalButtonSecondaryText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.textSecondary,
   },
 });

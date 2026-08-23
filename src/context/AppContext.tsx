@@ -74,7 +74,7 @@ interface VirtualCard {
   cvv: string;
   balance: number;
   active: boolean;
- 冻结: boolean;
+  frozen: boolean;
   spendingLimit: number;
   transactions: string[];
 }
@@ -286,7 +286,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         cvv: Math.floor(100 + Math.random() * 900).toString(),
         balance: 0,
         active: true,
-       冻结: false,
+        frozen: false,
         spendingLimit: 100000,
         transactions: [],
       };
@@ -319,7 +319,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const logout = async () => {
-    await AsyncStorage.multiRemove(Object.values(STORAGE_KEYS));
+    await AsyncStorage.removeMany(Object.values(STORAGE_KEYS));
     setState({
       user: null,
       isAuthenticated: false,
@@ -359,7 +359,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       receiptId: `RCP-${Date.now()}`,
     };
 
-    const newReward: Reward = cashback > 0 ? {
+    const newReward: Reward | null = cashback > 0 ? {
       id: `reward_${Date.now()}`,
       type: 'cashback',
       amount: cashback,
@@ -590,7 +590,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       cvv: Math.floor(100 + Math.random() * 900).toString(),
       balance: 0,
       active: true,
-     冻结: false,
+      frozen: false,
       spendingLimit: 50000,
       transactions: [],
     };
@@ -606,7 +606,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setState(prev => ({
       ...prev,
       virtualCards: prev.virtualCards.map(card =>
-        card.id === cardId ? { ...card, active: false, 冻结: true } : card
+        card.id === cardId ? { ...card, active: false, frozen: true } : card
       ),
     }));
     return true;
@@ -616,7 +616,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setState(prev => ({
       ...prev,
       virtualCards: prev.virtualCards.map(card =>
-        card.id === cardId ? { ...card, active: true, 冻结: false } : card
+        card.id === cardId ? { ...card, active: true, frozen: false } : card
       ),
     }));
     return true;

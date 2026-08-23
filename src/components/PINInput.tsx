@@ -67,7 +67,9 @@ export const PINInput: React.FC<PINInputProps> = ({
         {pin.map((digit, index) => (
           <TextInput
             key={index}
-            ref={ref => (inputRefs.current[index] = ref)}
+            ref={ref => {
+              inputRefs.current[index] = ref;
+            }}
             style={[styles.pinInput, digit ? styles.pinInputFilled : null, error ? styles.pinInputError : null]}
             value={digit}
             onChangeText={text => handleChange(text, index)}

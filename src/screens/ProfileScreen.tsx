@@ -61,7 +61,18 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
     }
   };
 
-  const menuItems = [
+  interface MenuItem {
+    icon: string;
+    label: string;
+    onPress?: () => void;
+    value?: string;
+    isSwitch?: boolean;
+    switchValue?: boolean;
+    onToggle?: (value: boolean) => void;
+    isLanguage?: boolean;
+  }
+
+  const menuItems: { section: string; items: MenuItem[] }[] = [
     {
       section: 'Finance',
       items: [
@@ -131,7 +142,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
           icon: 'finger-print',
           label: 'Biometric Lock',
           isSwitch: true,
-          value: biometricEnabled,
+          switchValue: biometricEnabled,
           onToggle: handleBiometricToggle,
         },
         {
@@ -239,10 +250,10 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({ navigation }) => {
 
                   {item.isSwitch ? (
                     <Switch
-                      value={item.value}
+                      value={item.switchValue}
                       onValueChange={item.onToggle}
                       trackColor={{ false: COLORS.border, true: COLORS.primary + '50' }}
-                      thumbColor={item.value ? COLORS.primary : COLORS.white}
+                      thumbColor={item.switchValue ? COLORS.primary : COLORS.white}
                     />
                   ) : item.isLanguage ? (
                     <View style={styles.languageSelector}>

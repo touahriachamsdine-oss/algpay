@@ -133,7 +133,7 @@ class OfflineStorageService {
 
   async clearCache(): Promise<void> {
     try {
-      await AsyncStorage.multiRemove([
+      await AsyncStorage.removeMany([
         OFFLINE_KEYS.CACHED_BALANCE,
         OFFLINE_KEYS.CACHED_USER,
         OFFLINE_KEYS.LAST_SYNC,
@@ -145,7 +145,7 @@ class OfflineStorageService {
 
   async clearAll(): Promise<void> {
     try {
-      await AsyncStorage.multiRemove(Object.values(OFFLINE_KEYS));
+      await AsyncStorage.removeMany(Object.values(OFFLINE_KEYS));
     } catch (error) {
       console.error('Failed to clear all offline data:', error);
     }

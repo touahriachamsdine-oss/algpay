@@ -19,17 +19,19 @@ import * as Haptics from 'expo-haptics';
 
 interface ChatScreenProps {
   navigation: any;
-  route: {
-    params: {
-      transactionId: string;
-      recipientName: string;
-      recipientHandle: string;
+  route?: {
+    params?: {
+      transactionId?: string;
+      recipientName?: string;
+      recipientHandle?: string;
     };
   };
 }
 
-export const ChatScreen: React.FC<ChatScreenProps> = ({ navigation, route }) => {
-  const { transactionId, recipientName, recipientHandle } = route.params;
+export const ChatScreen = ({ navigation, route }: ChatScreenProps) => {
+  const transactionId = route?.params?.transactionId ?? '0';
+  const recipientName = route?.params?.recipientName ?? 'Chat';
+  const recipientHandle = route?.params?.recipientHandle ?? '@user';
   const { user, messages, sendMessage } = useApp();
   const [newMessage, setNewMessage] = useState('');
   const scrollViewRef = useRef<ScrollView>(null);

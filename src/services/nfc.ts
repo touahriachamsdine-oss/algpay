@@ -1,5 +1,19 @@
-import { Platform, Alert } from 'react-native';
-import NfcManager, { NfcTech, Ndef } from 'react-native-nfc-manager';
+import { Platform } from 'react-native';
+import NfcManager, {
+  NfcTech,
+  Ndef,
+  NfcEvents,
+  NdefRecord,
+  TagEvent,
+} from 'react-native-nfc-manager';
+
+export interface NfcPaymentData {
+  type: 'algpay_payment';
+  amount: number;
+  to: string;
+  note?: string;
+  timestamp: number;
+}
 
 class NFCService {
   private isInitialized = false;
@@ -37,75 +51,83 @@ class NFCService {
     try {
       await NfcManager.requestTechnology(NfcTech.Ndef);
 
-      const paymentData = JSON.stringify({
+      const paymentData: NfcPaymentData = {
         type: 'algpay_payment',
         amount,
         to: toHandle,
         note,
         timestamp: Date.now(),
-      });
-
-      const ndefRecord = {
-        tnf: Ndef.TNF_MIME_MEDIA,
-        type: Ndef.encodeMessage([paymentData]),
-        payload: Ndef.encodeMessage([paymentData]),
       };
 
-      await NfcManager.writeNdefMessage([ndefRecord as any]);
+      const bytes = Ndef.encodeMessage([
+        Ndef.uriRecord(JSON.stringify(paymentData)),
+      ]);
+
+      await NfcManager.ndefHandler.writeNdefMessage(bytes);
       await NfcManager.cancelTechnologyRequest();
 
       return true;
     } catch (error) {
       console.error('NFC write error:', error);
-      await NfcManager.cancelTechnologyRequest();
+      try {
+        await NfcManager.cancelTechnologyRequest();
+      } catch {
+        // ignore cancel errors
+      }
       return false;
     }
   }
 
-  async readPaymentData(): Promise<any> {
+  async readPaymentData(): Promise<NfcPaymentData | null> {
     try {
       await NfcManager.requestTechnology(NfcTech.Ndef);
 
       const tag = await NfcManager.getTag();
-      if (!tag) {
+      if (!tag || !tag.ndefMessage || tag.ndefMessage.length === 0) {
         await NfcManager.cancelTechnologyRequest();
         return null;
       }
 
-      const ndefMessage = tag.ndefMessage;
-      if (!ndefMessage || ndefMessage.length === 0) {
-        await NfcManager.cancelTechnologyRequest();
-        return null;
-      }
-
-      const decoded = Ndef.decodeMessage(ndefMessage);
-      if (decoded && decoded.length > 0) {
-        const data = decoded[0];
-        if (typeof data === 'string') {
-          const paymentData = JSON.parse(data);
-          await NfcManager.cancelTechnologyRequest();
-          return paymentData;
-        }
-      }
-
+      const parsed = this.parseNdefRecords(tag.ndefMessage);
       await NfcManager.cancelTechnologyRequest();
-      return null;
+      return parsed;
     } catch (error) {
       console.error('NFC read error:', error);
-      await NfcManager.cancelTechnologyRequest();
+      try {
+        await NfcManager.cancelTechnologyRequest();
+      } catch {
+        // ignore cancel errors
+      }
       return null;
     }
   }
 
-  async enableReaderMode(
-    onDiscover: (tag: any) => void,
-    onFailure?: (error: any) => void
-  ): Promise<void> {
+  private parseNdefRecords(records: NdefRecord[]): NfcPaymentData | null {
+    for (const record of records) {
+      try {
+        const text = String.fromCharCode(...Array.from(record.payload));
+        const data = JSON.parse(text) as NfcPaymentData;
+
+        if (data.type === 'algpay_payment' && typeof data.amount === 'number') {
+          return data;
+        }
+      } catch {
+        // Not JSON — try next record
+        continue;
+      }
+    }
+    return null;
+  }
+
+  async registerTagListener(onDiscover: (data: NfcPaymentData | null) => void): Promise<void> {
     try {
       await NfcManager.requestTechnology(NfcTech.Ndef);
 
-      NfcManager.setEventListener(NfcEvents.DiscoverTag, (tag: any) => {
-        onDiscover(tag);
+      NfcManager.setEventListener(NfcEvents.DiscoverTag, (tag: TagEvent) => {
+        const data = tag.ndefMessage
+          ? this.parseNdefRecords(tag.ndefMessage)
+          : null;
+        onDiscover(data);
       });
 
       NfcManager.setEventListener(NfcEvents.SessionClosed, () => {
@@ -113,31 +135,28 @@ class NFCService {
         NfcManager.setEventListener(NfcEvents.SessionClosed, null);
       });
     } catch (error) {
-      console.error('NFC reader mode error:', error);
-      if (onFailure) onFailure(error);
+      console.error('NFC listener registration error:', error);
     }
   }
 
-  async disableReaderMode(): Promise<void> {
+  async unregisterTagListener(): Promise<void> {
     try {
       await NfcManager.cancelTechnologyRequest();
       NfcManager.setEventListener(NfcEvents.DiscoverTag, null);
       NfcManager.setEventListener(NfcEvents.SessionClosed, null);
     } catch (error) {
-      console.error('NFC disable reader mode error:', error);
+      console.error('NFC unregister error:', error);
     }
   }
 
   cleanup(): void {
-    NfcManager.cancelTechnologyRequest();
-    NfcManager.unregisterTagEvent();
+    try {
+      void NfcManager.cancelTechnologyRequest();
+    } catch {
+      // ignore
+    }
   }
 }
-
-const NfcEvents = {
-  DiscoverTag: 'NfcManagerDiscoverTag',
-  SessionClosed: 'NfcManagerSessionClosed',
-};
 
 export default new NFCService();
 export { NFCService };

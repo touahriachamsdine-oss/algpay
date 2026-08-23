@@ -56,7 +56,7 @@ export const Avatar: React.FC<AvatarProps> = ({
       height: sizeValue,
       borderRadius: sizeValue / 2,
     },
-    style,
+    ...(style ? [style] : []),
   ];
 
   const getBackgroundColor = (): string => {

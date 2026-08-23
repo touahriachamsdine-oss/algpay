@@ -117,7 +117,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             onPress={() => navigation.navigate('Scan')}
           >
             <View style={[styles.quickActionIcon, { backgroundColor: COLORS.primary50 }]}>
-              <Ionicons name="nfc" size={24} color={COLORS.primary} />
+              <Ionicons name="radio-outline" size={24} color={COLORS.primary} />
             </View>
             <Text style={styles.quickActionText}>NFC</Text>
           </TouchableOpacity>
