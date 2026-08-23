@@ -53,7 +53,8 @@ export const generateTransactionId = (): string => {
   const now = new Date();
   const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
   const timeStr = now.toTimeString().slice(0, 8).replace(/:/g, '');
-  return `#TXN-${dateStr}-${timeStr}`;
+  const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+  return `#TXN-${dateStr}-${timeStr}-${rand}`;
 };
 
 export const validatePhone = (phone: string): boolean => {

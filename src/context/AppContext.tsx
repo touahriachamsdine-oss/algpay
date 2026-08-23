@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { applyLanguage } from '../i18n/rtl';
 
 interface User {
   id: string;
@@ -338,6 +339,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   };
 
   const setLanguage = (lang: 'ar' | 'fr') => {
+    applyLanguage(lang);
     setState(prev => ({ ...prev, language: lang }));
   };
 

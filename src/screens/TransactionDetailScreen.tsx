@@ -1,11 +1,12 @@
 import React from 'react';
-import { View, Text, ScrollView, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, TouchableOpacity, Alert } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { COLORS, SPACING, FONT_SIZE, BORDER_RADIUS } from '../theme';
 import { Avatar } from '../components/Avatar';
 import { Button } from '../components/Button';
 import { formatAmountWithDot, formatDate, formatTime, generateTransactionId } from '../utils/format';
 import { Ionicons } from '@expo/vector-icons';
+import PdfReceiptService from '../services/pdfReceipt';
 
 interface TransactionDetailScreenProps {
   navigation: any;
@@ -31,6 +32,24 @@ export const TransactionDetailScreen = ({
 
   const isSent = transaction.type === 'sent';
   const isRequest = transaction.type === 'request';
+
+  const handleDownloadReceipt = async () => {
+    const result = await PdfReceiptService.generateAndShare({
+      reference: generateTransactionId(),
+      date: new Date(transaction.date),
+      fromName: transaction.from.name,
+      fromHandle: transaction.from.handle,
+      toName: transaction.to.name,
+      toHandle: transaction.to.handle,
+      amount: transaction.amount,
+      note: transaction.note,
+      emoji: transaction.emoji,
+      status: transaction.status,
+    });
+    if (result.error) {
+      Alert.alert('Error', result.error);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.container}>
@@ -127,7 +146,7 @@ export const TransactionDetailScreen = ({
           />
           <Button
             title="Download Receipt"
-            onPress={() => {}}
+            onPress={handleDownloadReceipt}
             variant="ghost"
             style={styles.actionButton}
           />

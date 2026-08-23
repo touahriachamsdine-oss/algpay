@@ -24,9 +24,7 @@
       "package": "dz.algpay.app",
       "adaptiveIcon": {
         "backgroundColor": "#7C3AED",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "permissions": [
         "android.permission.CAMERA",
@@ -52,7 +50,9 @@
         {
           "faceIDPermission": "Allow AlgPay to use Face ID to secure your wallet."
         }
-      ]
+      ],
+      "expo-secure-store",
+      "expo-sharing"
     ]
   }
 }

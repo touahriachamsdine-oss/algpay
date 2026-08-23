@@ -72,7 +72,12 @@ export const Avatar: React.FC<AvatarProps> = ({
   };
 
   return (
-    <View style={containerStyle}>
+    <View
+      style={containerStyle}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`${name} avatar`}
+    >
       {image ? (
         <Image
           source={{ uri: image }}

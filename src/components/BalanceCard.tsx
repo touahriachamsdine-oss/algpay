@@ -2,6 +2,7 @@ import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { COLORS, SPACING, BORDER_RADIUS, SHADOWS, FONT_SIZE } from '../theme';
 import { formatAmountWithDot } from '../utils/format';
+import { useApp } from '../context/AppContext';
 import { Ionicons } from '@expo/vector-icons';
 
 interface BalanceCardProps {
@@ -15,10 +16,25 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
   onTopUp,
   onCashOut,
 }) => {
+  const { language } = useApp();
+  const t = {
+    ar: {
+      balance: 'رصيد المحفظة',
+      topUp: 'إيداع',
+      cashOut: 'سحب',
+    },
+    fr: {
+      balance: 'SOLDE DU PORTEFEUILLE',
+      topUp: 'Recharger',
+      cashOut: 'Retirer',
+    },
+  }[language];
   return (
     <View style={[styles.container, SHADOWS.lg]}>
       <View style={styles.header}>
-        <Text style={styles.label}>WALLET BALANCE</Text>
+        <Text style={[styles.label, { writingDirection: language === 'ar' ? 'rtl' : 'ltr' }]}>
+          {t.balance}
+        </Text>
         <TouchableOpacity style={styles.eyeButton}>
           <Ionicons name="eye" size={20} color={COLORS.white} />
         </TouchableOpacity>
@@ -31,7 +47,7 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
           <View style={styles.iconContainer}>
             <Ionicons name="arrow-up" size={20} color={COLORS.primary} />
           </View>
-          <Text style={styles.actionText}>Top Up</Text>
+          <Text style={styles.actionText}>{t.topUp}</Text>
         </TouchableOpacity>
 
         <View style={styles.divider} />
@@ -40,7 +56,7 @@ export const BalanceCard: React.FC<BalanceCardProps> = ({
           <View style={styles.iconContainer}>
             <Ionicons name="arrow-down" size={20} color={COLORS.primary} />
           </View>
-          <Text style={styles.actionText}>Cash Out</Text>
+          <Text style={styles.actionText}>{t.cashOut}</Text>
         </TouchableOpacity>
       </View>
     </View>

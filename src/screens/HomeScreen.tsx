@@ -14,6 +14,7 @@ import { BalanceCard } from '../components/BalanceCard';
 import { ActivityItem } from '../components/ActivityItem';
 import { formatAmountWithDot } from '../utils/format';
 import { Ionicons } from '@expo/vector-icons';
+import { useDir } from '../i18n/rtl';
 
 interface HomeScreenProps {
   navigation: any;
@@ -21,6 +22,7 @@ interface HomeScreenProps {
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const { user, transactions, language, rewards, recurringPayments } = useApp();
+  const dir = useDir(language);
   const [refreshing, setRefreshing] = React.useState(false);
 
   const onRefresh = async () => {
@@ -43,9 +45,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
   const getGreeting = () => {
     const hour = new Date().getHours();
-    if (hour < 12) return language === 'ar' ? 'صباح الخير' : 'Bonjour';
-    if (hour < 18) return language === 'ar' ? 'مساء الخير' : 'Bon après-midi';
-    return language === 'ar' ? 'مساء الخير' : 'Bonsoir';
+    if (hour < 12) return dir.t('goodMorning');
+    if (hour < 18) return dir.t('goodAfternoon');
+    return dir.t('goodEvening');
   };
 
   const activeRewards = rewards.filter(r => !r.redeemed).length;
@@ -81,7 +83,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           onCashOut={handleCashOut}
         />
 
-        <View style={styles.quickActions}>
+        <View style={[styles.quickActions, { flexDirection: dir.rowDirection }]}>
           <TouchableOpacity
             style={styles.quickAction}
             onPress={() => navigation.navigate('Pay')}
@@ -184,7 +186,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
 
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Recent Activity</Text>
+            <Text style={styles.sectionTitle}>{dir.t('recentActivity')}</Text>
             <TouchableOpacity>
               <Text style={styles.seeAll}>See All</Text>
             </TouchableOpacity>
@@ -193,8 +195,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           {transactions.length === 0 ? (
             <View style={styles.emptyState}>
               <Ionicons name="wallet-outline" size={48} color={COLORS.textTertiary} />
-              <Text style={styles.emptyTitle}>No transactions yet</Text>
-              <Text style={styles.emptySubtitle}>Send money to get started</Text>
+              <Text style={styles.emptyTitle}>{dir.t('noTransactions')}</Text>
+              <Text style={styles.emptySubtitle}>{dir.t('sendToGetStarted')}</Text>
             </View>
           ) : (
             <View style={styles.transactionsList}>

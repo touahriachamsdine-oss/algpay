@@ -1,24 +1,24 @@
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Haptics from 'expo-haptics';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { secureKV, hashPin, generateSalt, secureEqual } from './secure';
 
-const PIN_STORAGE_KEY = '@algpay_pin';
+const PIN_HASH_KEY = '@algpay_pin_hash';
+const PIN_SALT_KEY = '@algpay_pin_salt';
 const BIOMETRIC_ENABLED_KEY = '@algpay_biometric';
 
 class AuthService {
-  private pin: string | null = null;
+  private pinHash: string | null = null;
+  private pinSalt: string | null = null;
   private biometricEnabled = false;
   private failedAttempts = 0;
   private lockoutUntil: number | null = null;
 
   async initialize(): Promise<void> {
     try {
-      const storedPin = await AsyncStorage.getItem(PIN_STORAGE_KEY);
-      if (storedPin) {
-        this.pin = storedPin;
-      }
+      this.pinHash = await secureKV.get(PIN_HASH_KEY);
+      this.pinSalt = await secureKV.get(PIN_SALT_KEY);
 
-      const biometricSetting = await AsyncStorage.getItem(BIOMETRIC_ENABLED_KEY);
+      const biometricSetting = await secureKV.get(BIOMETRIC_ENABLED_KEY);
       this.biometricEnabled = biometricSetting === 'true';
     } catch (error) {
       console.error('Failed to initialize auth service:', error);
@@ -31,8 +31,15 @@ class AuthService {
     }
 
     try {
-      await AsyncStorage.setItem(PIN_STORAGE_KEY, newPin);
-      this.pin = newPin;
+      const salt = generateSalt();
+      const hash = await hashPin(newPin, salt);
+
+      // Persist hash BEFORE clearing memory state (write-then-commit)
+      await secureKV.set(PIN_SALT_KEY, salt);
+      await secureKV.set(PIN_HASH_KEY, hash);
+
+      this.pinSalt = salt;
+      this.pinHash = hash;
       return true;
     } catch (error) {
       console.error('Failed to set PIN:', error);
@@ -45,11 +52,13 @@ class AuthService {
       return false;
     }
 
-    if (!this.pin) {
+    if (!this.pinHash || !this.pinSalt) {
       return false;
     }
 
-    if (enteredPin === this.pin) {
+    const candidateHash = await hashPin(enteredPin, this.pinSalt);
+
+    if (secureEqual(candidateHash, this.pinHash)) {
       this.failedAttempts = 0;
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       return true;
@@ -83,7 +92,7 @@ class AuthService {
   }
 
   hasPin(): boolean {
-    return this.pin !== null;
+    return this.pinHash !== null;
   }
 
   async isBiometricAvailable(): Promise<boolean> {
@@ -98,7 +107,7 @@ class AuthService {
 
   async setBiometricEnabled(enabled: boolean): Promise<void> {
     try {
-      await AsyncStorage.setItem(BIOMETRIC_ENABLED_KEY, enabled.toString());
+      await secureKV.set(BIOMETRIC_ENABLED_KEY, enabled.toString());
       this.biometricEnabled = enabled;
     } catch (error) {
       console.error('Failed to set biometric preference:', error);
@@ -129,26 +138,30 @@ class AuthService {
     }
   }
 
+  /** Returns true if biometric can replace PIN for this transaction. */
   async authenticateForTransaction(): Promise<boolean> {
     if (this.biometricEnabled) {
-      const biometricAvailable = await this.isBiometricAvailable();
-      if (biometricAvailable) {
+      const available = await this.isBiometricAvailable();
+      if (available) {
         return this.authenticateWithBiometric();
       }
     }
-    return true; // Will require PIN
+    return true; // fall through to PIN entry
   }
 
   async changePin(oldPin: string, newPin: string): Promise<boolean> {
-    if (!this.verifyPin(oldPin)) {
+    const oldOk = await this.verifyPin(oldPin);
+    if (!oldOk) {
       return false;
     }
     return this.setPin(newPin);
   }
 
   async resetPin(): Promise<void> {
-    await AsyncStorage.removeItem(PIN_STORAGE_KEY);
-    this.pin = null;
+    await secureKV.delete(PIN_HASH_KEY);
+    await secureKV.delete(PIN_SALT_KEY);
+    this.pinHash = null;
+    this.pinSalt = null;
     this.failedAttempts = 0;
     this.lockoutUntil = null;
   }
