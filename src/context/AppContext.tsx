@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { applyLanguage } from '../i18n/rtl';
+import type { ChildAccount, StoreProfile, StoreItem, PurchaseRecord } from '../types/family';
 
 interface User {
   id: string;
@@ -105,6 +106,9 @@ interface AppState {
   contacts: Contact[];
   rewards: Reward[];
   spendingByCategory: Record<string, number>;
+  children: ChildAccount[];
+  storeProfile: StoreProfile | null;
+  purchases: PurchaseRecord[];
 }
 
 interface Contact {
@@ -162,6 +166,16 @@ interface AppContextType extends AppState {
   exportTransactions: (format: 'csv' | 'pdf') => Promise<string>;
   syncContacts: () => Promise<void>;
   redeemReward: (rewardId: string) => Promise<boolean>;
+  addChild: (name: string, phone: string) => Promise<boolean>;
+  setChildLimit: (childId: string, dailyLimit: number) => Promise<boolean>;
+  removeChild: (childId: string) => Promise<boolean>;
+  createStore: (storeName: string, description: string, category: StoreProfile['category'], emoji: string) => Promise<boolean>;
+  addItem: (item: { name: string; description: string; price: number; category: StoreItem['category']; emoji: string }) => Promise<boolean>;
+  updateItem: (itemId: string, item: { name: string; description: string; price: number; category: StoreItem['category']; emoji: string }) => Promise<boolean>;
+  deleteItem: (itemId: string) => Promise<boolean>;
+  getStorePurchases: () => PurchaseRecord[];
+  getTotalChildSpending: () => number;
+  recordPurchase: (childId: string, itemId: string, amount: number) => Promise<boolean>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -195,6 +209,9 @@ const STORAGE_KEYS = {
   BILL_PAYMENTS: '@algpay_bills',
   MESSAGES: '@algpay_messages',
   REWARDS: '@algpay_rewards',
+  CHILDREN: '@algpay_children',
+  STORE_PROFILE: '@algpay_store',
+  PURCHASES: '@algpay_purchases',
 };
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -212,6 +229,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     contacts: MOCK_CONTACTS,
     rewards: [],
     spendingByCategory: {},
+    children: [],
+    storeProfile: null,
+    purchases: [],
   });
 
   const [loading, setLoading] = useState(true);
@@ -228,7 +248,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const loadPersistedData = async () => {
     try {
-      const [user, transactions, language, recurring, splits, cards, bills, messages, rewards] = await Promise.all([
+      const [user, transactions, language, recurring, splits, cards, bills, messages, rewards, children, storeProfile, purchases] = await Promise.all([
         AsyncStorage.getItem(STORAGE_KEYS.USER),
         AsyncStorage.getItem(STORAGE_KEYS.TRANSACTIONS),
         AsyncStorage.getItem(STORAGE_KEYS.LANGUAGE),
@@ -238,6 +258,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         AsyncStorage.getItem(STORAGE_KEYS.BILL_PAYMENTS),
         AsyncStorage.getItem(STORAGE_KEYS.MESSAGES),
         AsyncStorage.getItem(STORAGE_KEYS.REWARDS),
+        AsyncStorage.getItem(STORAGE_KEYS.CHILDREN),
+        AsyncStorage.getItem(STORAGE_KEYS.STORE_PROFILE),
+        AsyncStorage.getItem(STORAGE_KEYS.PURCHASES),
       ]);
 
       setState(prev => ({
@@ -252,6 +275,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         billPayments: bills ? JSON.parse(bills) : [],
         messages: messages ? JSON.parse(messages) : [],
         rewards: rewards ? JSON.parse(rewards) : [],
+        children: children ? JSON.parse(children).map((c: ChildAccount) => ({
+          ...c,
+          createdAt: new Date(c.createdAt),
+        })) : [],
+        storeProfile: storeProfile ? JSON.parse(storeProfile) : null,
+        purchases: purchases ? JSON.parse(purchases).map((p: PurchaseRecord) => ({
+          ...p,
+          date: new Date(p.date),
+        })) : [],
       }));
     } catch (error) {
       console.error('Failed to load persisted data:', error);
@@ -272,6 +304,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         AsyncStorage.setItem(STORAGE_KEYS.BILL_PAYMENTS, JSON.stringify(state.billPayments)),
         AsyncStorage.setItem(STORAGE_KEYS.MESSAGES, JSON.stringify(state.messages)),
         AsyncStorage.setItem(STORAGE_KEYS.REWARDS, JSON.stringify(state.rewards)),
+        AsyncStorage.setItem(STORAGE_KEYS.CHILDREN, JSON.stringify(state.children)),
+        AsyncStorage.setItem(STORAGE_KEYS.STORE_PROFILE, JSON.stringify(state.storeProfile)),
+        AsyncStorage.setItem(STORAGE_KEYS.PURCHASES, JSON.stringify(state.purchases)),
       ]);
     } catch (error) {
       console.error('Failed to persist data:', error);
@@ -335,6 +370,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       contacts: MOCK_CONTACTS,
       rewards: [],
       spendingByCategory: {},
+      children: [],
+      storeProfile: null,
+      purchases: [],
     });
   };
 
@@ -687,6 +725,175 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return true;
   };
 
+  // ======= Parent / Child management =======
+  const addChild = async (name: string, phone: string): Promise<boolean> => {
+    if (!state.user) return false;
+    const now = new Date();
+    const childId = `child_${Date.now()}`;
+    const newChild: ChildAccount = {
+      id: childId,
+      parentId: state.user.id,
+      name,
+      phone,
+      handle: `@${name.toLowerCase().replace(/\s+/g, '.')}`,
+      balance: 1000,
+      dailyLimit: 500,
+      monthlyLimit: 10000,
+      todaySpent: 0,
+      monthSpent: 0,
+      createdAt: now,
+    };
+    setState(prev => ({
+      ...prev,
+      children: [...prev.children, newChild],
+    }));
+    return true;
+  };
+
+  const setChildLimit = async (childId: string, dailyLimit: number): Promise<boolean> => {
+    setState(prev => ({
+      ...prev,
+      children: prev.children.map(c =>
+        c.id === childId ? { ...c, dailyLimit } : c
+      ),
+    }));
+    return true;
+  };
+
+  const removeChild = async (childId: string): Promise<boolean> => {
+    setState(prev => ({
+      ...prev,
+      children: prev.children.filter(c => c.id !== childId),
+    }));
+    return true;
+  };
+
+  // ======= Store owner management =======
+  const createStore = async (
+    storeName: string,
+    description: string,
+    category: StoreProfile['category'],
+    emoji: string
+  ): Promise<boolean> => {
+    if (!state.user) return false;
+    const newStore: StoreProfile = {
+      id: `store_${Date.now()}`,
+      ownerId: state.user.id,
+      storeName,
+      description,
+      category,
+      emoji,
+      items: [],
+      purchases: [],
+      createdAt: new Date(),
+    };
+    setState(prev => ({
+      ...prev,
+      storeProfile: newStore,
+    }));
+    return true;
+  };
+
+  const addItem = async (item: Omit<StoreItem, 'id' | 'storeOwnerId' | 'qrCode' | 'active' | 'createdAt'>): Promise<boolean> => {
+    if (!state.storeProfile) return false;
+    const itemId = `item_${Date.now()}`;
+    const newItem: StoreItem = {
+      ...item,
+      id: itemId,
+      storeOwnerId: state.storeProfile.ownerId,
+      qrCode: `ALGPAY-ITEM-${itemId.toUpperCase()}`,
+      active: true,
+      createdAt: new Date(),
+    };
+    setState(prev => ({
+      ...prev,
+      storeProfile: prev.storeProfile
+        ? { ...prev.storeProfile, items: [...prev.storeProfile.items, newItem] }
+        : null,
+    }));
+    return true;
+  };
+
+  const updateItem = async (
+    itemId: string,
+    item: { name: string; description: string; price: number; category: StoreItem['category']; emoji: string }
+  ): Promise<boolean> => {
+    if (!state.storeProfile) return false;
+    setState(prev => ({
+      ...prev,
+      storeProfile: prev.storeProfile
+        ? {
+            ...prev.storeProfile,
+            items: prev.storeProfile.items.map(i =>
+              i.id === itemId ? { ...i, ...item } : i
+            ),
+          }
+        : null,
+    }));
+    return true;
+  };
+
+  const deleteItem = async (itemId: string): Promise<boolean> => {
+    if (!state.storeProfile) return false;
+    setState(prev => ({
+      ...prev,
+      storeProfile: prev.storeProfile
+        ? {
+            ...prev.storeProfile,
+            items: prev.storeProfile.items.filter(i => i.id !== itemId),
+          }
+        : null,
+    }));
+    return true;
+  };
+
+  const getStorePurchases = (): PurchaseRecord[] => {
+    if (!state.storeProfile) return [];
+    return state.purchases.filter(p => p.storeOwnerId === state.user?.id);
+  };
+
+  const getTotalChildSpending = (): number => {
+    return state.children.reduce((sum, c) => sum + c.todaySpent, 0);
+  };
+
+  const recordPurchase = async (childId: string, itemId: string, amount: number): Promise<boolean> => {
+    if (!state.storeProfile || !state.user) return false;
+    const child = state.children.find(c => c.id === childId);
+    const item = state.storeProfile.items.find(i => i.id === itemId);
+    if (!child || !item) return false;
+    if (child.balance < amount) return false;
+    if (child.todaySpent + amount > child.dailyLimit) return false;
+
+    const purchase: PurchaseRecord = {
+      id: `purchase_${Date.now()}`,
+      childId,
+      childName: child.name,
+      storeOwnerId: state.user.id,
+      storeName: state.storeProfile.storeName,
+      itemId,
+      itemName: item.name,
+      amount,
+      category: item.category,
+      date: new Date(),
+    };
+
+    setState(prev => ({
+      ...prev,
+      purchases: [purchase, ...prev.purchases],
+      children: prev.children.map(c =>
+        c.id === childId
+          ? {
+              ...c,
+              balance: c.balance - amount,
+              todaySpent: c.todaySpent + amount,
+              monthSpent: c.monthSpent + amount,
+            }
+          : c
+      ),
+    }));
+    return true;
+  };
+
   if (loading) {
     return null;
   }
@@ -717,6 +924,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         exportTransactions,
         syncContacts,
         redeemReward,
+        addChild,
+        setChildLimit,
+        removeChild,
+        createStore,
+        addItem,
+        updateItem,
+        deleteItem,
+        getStorePurchases,
+        getTotalChildSpending,
+        recordPurchase,
       }}
     >
       {children}

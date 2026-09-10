@@ -28,7 +28,7 @@ interface ScanScreenProps {
 type ScanTab = 'scan' | 'myqr' | 'nfc';
 
 export const ScanScreen: React.FC<ScanScreenProps> = ({ navigation }) => {
-  const { user } = useApp();
+  const { user, children, recordPurchase } = useApp();
   const [activeTab, setActiveTab] = useState<ScanTab>('scan');
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
@@ -37,6 +37,8 @@ export const ScanScreen: React.FC<ScanScreenProps> = ({ navigation }) => {
   const [nfcReading, setNfcReading] = useState(false);
   const [showNfcWriteModal, setShowNfcWriteModal] = useState(false);
   const [nfcWriteAmount, setNfcWriteAmount] = useState('');
+  const [itemCheckout, setItemCheckout] = useState<QRData | null>(null);
+  const [checkoutProcessing, setCheckoutProcessing] = useState(false);
 
   const tabs = [
     { id: 'scan', label: 'Scan QR' },
@@ -97,8 +99,32 @@ export const ScanScreen: React.FC<ScanScreenProps> = ({ navigation }) => {
           },
         ]
       );
+    } else if (result.type === 'item' && result.data) {
+      setItemCheckout(result.data);
+      setScanned(false);
     } else {
       setScanned(false);
+    }
+  };
+
+  const handleCheckoutChild = async (childId: string) => {
+    if (!itemCheckout?.itemId || !itemCheckout.amount) return;
+    setCheckoutProcessing(true);
+    const ok = await recordPurchase(childId, itemCheckout.itemId, itemCheckout.amount);
+    setCheckoutProcessing(false);
+
+    if (ok) {
+      Alert.alert(
+        'Purchase Complete',
+        `${itemCheckout.itemName} bought for ${itemCheckout.amount.toLocaleString()} DA`
+      );
+      setItemCheckout(null);
+    } else {
+      Alert.alert(
+        'Purchase Declined',
+        'The child has insufficient balance or has hit their daily limit.'
+      );
+      setItemCheckout(null);
     }
   };
 
@@ -375,6 +401,74 @@ export const ScanScreen: React.FC<ScanScreenProps> = ({ navigation }) => {
           </View>
         </View>
       )}
+
+      {itemCheckout && (
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <View style={styles.checkoutHeader}>
+              <Text style={styles.checkoutEmoji}>🛍️</Text>
+              <View style={styles.checkoutInfo}>
+                <Text style={styles.modalTitle}>{itemCheckout.itemName}</Text>
+                <Text style={styles.modalSubtitle}>
+                  {itemCheckout.storeName} · {itemCheckout.amount?.toLocaleString()} DA
+                </Text>
+              </View>
+            </View>
+
+            <Text style={styles.checkoutSectionTitle}>Who is buying?</Text>
+
+            {children.length === 0 ? (
+              <View style={styles.noChildren}>
+                <Ionicons name="people-outline" size={32} color={COLORS.textTertiary} />
+                <Text style={styles.noChildrenText}>
+                  Add your kids first to track their purchases
+                </Text>
+                <TouchableOpacity
+                  style={[styles.modalButton, styles.modalButtonPrimary, { marginTop: SPACING.md }]}
+                  onPress={() => {
+                    setItemCheckout(null);
+                    navigation.navigate('ParentDashboard');
+                  }}
+                >
+                  <Text style={styles.modalButtonPrimaryText}>Add My Kids</Text>
+                </TouchableOpacity>
+              </View>
+            ) : (
+              children.map(child => (
+                <TouchableOpacity
+                  key={child.id}
+                  style={styles.childRow}
+                  onPress={() => handleCheckoutChild(child.id)}
+                >
+                  <View style={styles.childAvatar}>
+                    <Text style={styles.childAvatarText}>
+                      {child.name.split(' ').map(w => w[0]).join('').slice(0, 2).toUpperCase()}
+                    </Text>
+                  </View>
+                  <View style={styles.childInfo}>
+                    <Text style={styles.childName}>{child.name}</Text>
+                    <Text style={styles.childBalance}>
+                      Balance: {child.balance.toLocaleString()} DA · Spent today: {child.todaySpent.toLocaleString()} DA
+                    </Text>
+                  </View>
+                  {checkoutProcessing ? (
+                    <ActivityIndicator size="small" color={COLORS.primary} />
+                  ) : (
+                    <Ionicons name="chevron-forward" size={20} color={COLORS.textTertiary} />
+                  )}
+                </TouchableOpacity>
+              ))
+            )}
+
+            <TouchableOpacity
+              style={styles.cancelCheckout}
+              onPress={() => setItemCheckout(null)}
+            >
+              <Text style={styles.modalButtonSecondaryText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      )}
     </SafeAreaView>
   );
 };
@@ -632,5 +726,72 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     color: COLORS.textSecondary,
+  },
+  checkoutHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: SPACING.md,
+  },
+  checkoutEmoji: {
+    fontSize: 40,
+    marginRight: SPACING.md,
+  },
+  checkoutInfo: {
+    flex: 1,
+  },
+  checkoutSectionTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.textPrimary,
+    marginBottom: SPACING.md,
+  },
+  childRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: SPACING.md,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.borderLight,
+  },
+  childAvatar: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: COLORS.primary50,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  childAvatarText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.primary,
+  },
+  childInfo: {
+    flex: 1,
+    marginLeft: SPACING.md,
+  },
+  childName: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: COLORS.textPrimary,
+  },
+  childBalance: {
+    fontSize: 12,
+    color: COLORS.textSecondary,
+    marginTop: 2,
+  },
+  noChildren: {
+    alignItems: 'center',
+    paddingVertical: SPACING.xl,
+  },
+  noChildrenText: {
+    fontSize: 14,
+    color: COLORS.textSecondary,
+    textAlign: 'center',
+    marginTop: SPACING.sm,
+  },
+  cancelCheckout: {
+    marginTop: SPACING.lg,
+    alignItems: 'center',
+    paddingVertical: SPACING.md,
   },
 });

@@ -50,6 +50,49 @@ describe('QRService', () => {
         service.parseQRData(JSON.stringify({ type: 'payment', handle: '@x', timestamp: Date.now() }))
       ).toBeNull();
     });
+
+    it('rejects item QR missing itemId', () => {
+      expect(
+        service.parseQRData(JSON.stringify({ type: 'item', timestamp: Date.now() }))
+      ).toBeNull();
+    });
+
+    it('rejects item QR missing both price and amount', () => {
+      expect(
+        service.parseQRData(JSON.stringify({ type: 'item', itemId: 'i1', timestamp: Date.now() }))
+      ).toBeNull();
+    });
+
+    it('parses item QR and maps price to amount', () => {
+      const qr = service.parseQRData(
+        JSON.stringify({
+          type: 'item',
+          itemId: 'item_1',
+          storeName: 'Café',
+          itemName: 'Sandwich',
+          price: 250,
+          timestamp: Date.now(),
+        })
+      );
+      expect(qr?.type).toBe('item');
+      expect(qr?.itemId).toBe('item_1');
+      expect(qr?.amount).toBe(250);
+    });
+
+    it('onQRScanned accepts a fresh item QR', async () => {
+      const qr = service.parseQRData(
+        JSON.stringify({
+          type: 'item',
+          itemId: 'item_1',
+          itemName: 'Sandwich',
+          price: 250,
+          timestamp: Date.now(),
+        })
+      );
+      const result = await service.onQRScanned(JSON.stringify(qr));
+      expect(result.success).toBe(true);
+      expect(result.type).toBe('item');
+    });
   });
 
   describe('onQRScanned — expiry enforcement', () => {

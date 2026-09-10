@@ -10,6 +10,8 @@ interface QRCodeDisplayProps {
   userName?: string;
   userHandle?: string;
   amount?: number;
+  size?: number;
+  instruction?: string;
   onShare?: () => void;
   onDownload?: () => void;
 }
@@ -19,6 +21,8 @@ export const QRCodeDisplay: React.FC<QRCodeDisplayProps> = ({
   userName,
   userHandle,
   amount,
+  size = 200,
+  instruction,
   onShare,
   onDownload,
 }) => {
@@ -35,13 +39,15 @@ export const QRCodeDisplay: React.FC<QRCodeDisplayProps> = ({
       <View style={styles.qrContainer}>
         <QRCodeSVG
           value={data}
-          size={200}
+          size={size}
           color={COLORS.textPrimary}
           backgroundColor={COLORS.white}
         />
       </View>
 
-      <Text style={styles.instruction}>Scan to pay{amount ? ` ${amount.toLocaleString()} DA` : ''}</Text>
+      <Text style={styles.instruction}>
+        {instruction ?? `Scan to pay${amount ? ` ${amount.toLocaleString()} DA` : ''}`}
+      </Text>
 
       <View style={styles.actions}>
         <TouchableOpacity style={styles.actionButton} onPress={onShare}>

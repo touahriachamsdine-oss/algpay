@@ -22,6 +22,10 @@ import { RecurringScreen } from '../screens/RecurringScreen';
 import { ChatScreen } from '../screens/ChatScreen';
 import { MerchantDashboard } from '../screens/MerchantDashboard';
 import { LimitsScreen } from '../screens/LimitsScreen';
+import { ParentDashboardScreen } from '../screens/ParentDashboardScreen';
+import { ChildProfileScreen } from '../screens/ChildProfileScreen';
+import { StoreInventoryScreen } from '../screens/StoreInventoryScreen';
+import { ItemDetailScreen } from '../screens/ItemDetailScreen';
 import { useApp } from '../context/AppContext';
 
 const Tab = createBottomTabNavigator();
@@ -126,6 +130,10 @@ export const AppNavigator = () => {
             <Stack.Screen name="Chat" component={ChatScreen} />
             <Stack.Screen name="Merchant" component={MerchantDashboard} />
             <Stack.Screen name="Limits" component={LimitsScreen} />
+            <Stack.Screen name="ParentDashboard" component={ParentDashboardScreen} />
+            <Stack.Screen name="ChildProfile" component={ChildProfileScreen} />
+            <Stack.Screen name="StoreInventory" component={StoreInventoryScreen} />
+            <Stack.Screen name="ItemDetail" component={ItemDetailScreen} />
           </>
         )}
       </Stack.Navigator>

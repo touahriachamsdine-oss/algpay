@@ -2,12 +2,16 @@ import { Alert } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
 export interface QRData {
-  type: 'user' | 'merchant' | 'payment';
+  type: 'user' | 'merchant' | 'payment' | 'item';
   handle?: string;
   name?: string;
   amount?: number;
   merchantId?: string;
   merchantName?: string;
+  itemId?: string;
+  itemName?: string;
+  storeName?: string;
+  storeId?: string;
   timestamp: number;
 }
 
@@ -63,6 +67,14 @@ class QRService {
 
       if (parsed.type === 'payment' && (!parsed.handle || !parsed.amount)) {
         return null;
+      }
+
+      if (parsed.type === 'item' && (!parsed.itemId || (!parsed.price && !parsed.amount))) {
+        return null;
+      }
+
+      if (parsed.type === 'item' && parsed.price && !parsed.amount) {
+        parsed.amount = parsed.price;
       }
 
       return parsed as QRData;

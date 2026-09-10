@@ -181,6 +181,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               <Text style={styles.featureTitle}>Analytics</Text>
               <Text style={styles.featureSubtitle}>Spending stats</Text>
             </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.featureCard}
+              onPress={() => navigation.navigate('ParentDashboard')}
+            >
+              <View style={[styles.featureIcon, { backgroundColor: COLORS.warning + '20' }]}>
+                <Ionicons name="people" size={24} color={COLORS.warning} />
+              </View>
+              <Text style={styles.featureTitle}>My Kids</Text>
+              <Text style={styles.featureSubtitle}>Track spending</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.featureCard}
+              onPress={() => navigation.navigate('StoreInventory')}
+            >
+              <View style={[styles.featureIcon, { backgroundColor: COLORS.success + '20' }]}>
+                <Ionicons name="storefront" size={24} color={COLORS.success} />
+              </View>
+              <Text style={styles.featureTitle}>My Store</Text>
+              <Text style={styles.featureSubtitle}>Sell + QR codes</Text>
+            </TouchableOpacity>
           </ScrollView>
         </View>
 
